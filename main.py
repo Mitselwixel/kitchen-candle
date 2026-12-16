@@ -8,9 +8,12 @@ inspired-by blend built only from the public Mahogany Teakwood notes
 weighable amounts that add up: 180 g soy container wax plus 18 g
 fragrance oils (10% of wax weight), split 7 + 6 + 3 + 2 = 18 g, poured
 into a 240 ml jar with a 76 mm inside diameter and an ECO-10 cotton
-wick. Self-checks on every run: character gate, all four notes present,
-fragrance math, and a byte-identical round-trip read-back. Exits
-non-zero if any check fails.
+wick. Total poured mass is 198 g, so fragrance is 10% of the wax
+weight and about 9.09% of the finished candle. Self-checks on every
+run: character gate, all four notes present, note/total-mass and
+fragrance-percentage consistency between the constants and the card
+text, and a byte-identical round-trip read-back. Exits non-zero if
+any check fails.
 """
 
 import os
@@ -28,7 +31,15 @@ Trim wick to 6 mm before lighting. Burn max 4 hours at a time on a heatproof sur
 
 WAX_G = 180
 FRAGRANCE_G = 18
-NOTE_GRAMS = {"mahogany": 7, "teakwood": 6, "oak": 3, "lavender": 2}
+TOTAL_G = WAX_G + FRAGRANCE_G  # 198 g poured into the 240 ml jar
+FRAGRANCE_PCT_OF_WAX = 10.0
+FRAGRANCE_PCT_OF_TOTAL = round(100 * FRAGRANCE_G / TOTAL_G, 2)  # 9.09
+NOTE_GRAMS = {
+    "rich mahogany": 7,
+    "black teakwood": 6,
+    "dark oak": 3,
+    "frosted lavender": 2,
+}
 
 OUTPUT_NAME = "entry.txt"
 
@@ -39,13 +50,25 @@ def validate(text: str) -> str | None:
         return f"entry is {len(text)} characters, must be 1-1000"
     if not text.strip():
         return "entry is only whitespace"
-    for note in ("rich mahogany", "black teakwood", "dark oak", "frosted lavender"):
-        if note not in text.lower():
+    lowered = text.lower()
+    for note, grams in NOTE_GRAMS.items():
+        if note not in lowered:
             return f"public note missing: {note}"
+        if f"{grams} g {note}" not in lowered:
+            return f"card does not state {grams} g for {note}"
     if sum(NOTE_GRAMS.values()) != FRAGRANCE_G:
         return "note grams do not add up to total fragrance"
-    if FRAGRANCE_G * 10 != WAX_G:
+    if TOTAL_G != WAX_G + FRAGRANCE_G or TOTAL_G != 198:
+        return "total poured mass is not wax plus fragrance (198 g)"
+    if round(100 * FRAGRANCE_G / WAX_G, 2) != FRAGRANCE_PCT_OF_WAX:
         return "fragrance load is not 10% of wax weight"
+    if FRAGRANCE_PCT_OF_TOTAL != 9.09:
+        return "fragrance is not 9.09% of total mass"
+    # The card text must state the same masses the constants check.
+    for stated in (f"{WAX_G} g soy", f"{FRAGRANCE_G} g candle-safe",
+                   f"add all {FRAGRANCE_G} g fragrance", "10% of wax weight"):
+        if stated not in text:
+            return f"card does not state: {stated}"
     return None
 
 
